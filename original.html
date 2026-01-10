@@ -1,0 +1,231 @@
+<p>The AGM for ECMP feature allows monitoring the number of packets and bytes going through each members of the configured ECMP groups on the system, with a high time resolution. Once enabled, the feature will collect data for the specified duration, write it to the specified files on the system’s storage, then stop.</p>
+<hr id="system-readmore" />
+<h2>Description</h2>
+<ul>
+<li>The AGM for ECMP feature allows monitoring the number of packets and bytes going through each member of the configured ECMP group on the system, with a high time resolution.</li>
+<li>Once enabled, the feature will collect data for the specified duration, write it to the specified files on the system’s storage, then stop.</li>
+</ul>
+<h2>Platform compatibility</h2>
+<ul>
+<li>DCS-7260CX3</li>
+<li>DCS-7060CX5</li>
+<li>DCS-7060DX5</li>
+<li>DCS-7060PX5</li>
+<li>7388</li>
+</ul>
+<h2>Feature History</h2>
+<table class="data-table">
+<thead>
+<tr>
+<th class="w50">Release</th>
+<th class="w50">Update</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>4.32.2F</td>
+<td>Initial introduction</td>
+</tr>
+<tr>
+<td>4.34.1F</td>
+<td>Add support for DCS-7060X5 and 7388</td>
+</tr>
+</tbody>
+</table>
+<h2>Configuration</h2>
+<h3>Enabling the feature</h3>
+<p>At least one ECMP group must be configured on the system. The commands must be run in privileged mode.</p>
+<pre>Switch# start snapshot counters ecmp poll interval INTERVAL UNIT duration DURATION seconds [destination URL]</pre>
+<p>Enables the feature</p>
+<ul>
+<li>Valid values for <code>UNIT</code> are <code>milliseconds</code> and <code>microseconds</code></li>
+<li><code>INTERVAL</code> must be at least 100 microseconds. The <code>INTERVAL</code> is not guaranteed. The actual poll interval may depend on the system load, and the number and size of ECMP groups configured.</li>
+<li>The maximum value for <code>DURATION</code> is 3600 seconds.</li>
+<li><code>destination URL</code> is optional. If not provided, the data will be stored in non-persistent storage, at <code>/var/tmp/ecmpMonitor</code></li>
+<li>If provided, the URL must point to a valid file system url. The following filesystems are allowed:
+<ul>
+<li><code>file:</code> the path must start with <code>/tmp</code> or <code>/var/tmp</code> . The files will be stored in non-persistent storage</li>
+<li><code>flash:</code> The files will be stored in persistent storage.</li>
+</ul>
+</li>
+</ul>
+<pre>Switch# stop snapshot counters ecmp
+</pre>
+<p>Interrupts the snapshot before its programmed duration is elapsed, if any is ongoing.</p>
+<pre>Switch# clear snapshot counters ecmp [ REQ_ID_RANGE ]
+</pre>
+<p>Deletes previous snapshots. If <code>REQ_ID_RANGE</code> is not provided, all previous snapshots will be deleted.</p>
+<h2>Show commands</h2>
+<pre>Switch&gt; show snapshot counters ecmp history
+Request ID: 17
+Output directory URL: file:/var/tmp/ecmpMonitor
+Output file name(s): ecmpMonitor-17-adj1284.ctr, ecmpMonitor-17-adj1268.ctr
+Complete: True
+Poll interval: 1000 microseconds
+Total poll count: 59216
+Start time: 2024-06-17 17:58:36
+Stop time: 2024-06-17 17:59:36
+   L2 Adjacency ID    Interfaces
+--------------------- ----------------------------------------------------              
+1268    Ethernet54/1, Ethernet41/1, Ethernet1/1, Ethernet57/1
+1284    Ethernet20/1, Ethernet35/1, Ethernet41/1, Ethernet8/1, Ethernet1/1
+</pre>
+<p>displays the list of previous snapshots, plus the current one if any.</p>
+<ul>
+<li>Request ID should be used to identify the snapshot in the clear command</li>
+<li>Output directory and files should be used to read the data (see below). Those files will be temporary files before the snapshot is complete. It is not recommended to try and read them before the snapshot is complete.</li>
+<li>Complete is set to True once the configuration is elapsed, or if the stop command is issued</li>
+<li>Poll interval is the configured poll interval</li>
+<li>Total poll count is the number of hardware read of the counters</li>
+<li>Start and stop time are the system’s times when the snapshot was started and stopped</li>
+<li>The L2 Adjacency ID / Interfaces table summarized the ECMP groups monitored by this feature for this snapshot</li>
+</ul>
+<pre>Switch&gt; show snapshot counters ecmp detail
+Status : stopped
+Start time: 2024-06-17 17:58:36
+Stop time: 2024-06-17 17:59:36
+Flex counter pool: 0
+AGM pool: 0
+   Aggregate Group Monitor ID    L2 Adjacency ID
+-------------------------------- ---------------
+                            1               1268
+                            2               1284
+</pre>
+<p>displays details about the current or last snapshot. This command’s purpose is mainly debugging</p>
+<ul>
+<li>Status is either running on stopped</li>
+<li>Flex counter pool, AGM pool and aggregate group monitor ID reflect the hardware configuration set by this feature.</li>
+</ul>
+<pre>Switch&gt; show snapshot counters ecmp polling
+Poll interval: 1000 microseconds
+
+FapId 1:
+Total sample count: 59572
+Average sample interval: 1007 microseconds
+Maximum sample interval: 13040 microseconds
+Average processing time: 29.82 microseconds
+Maximum processing time: 170.59 microseconds
+Buffer full count: 0
+Maximum Buffer Usage: 35%
+</pre>
+<p>displays polling information about the current or last snapshot. Its main purpose is to check that the system can follow the configured poll interval.</p>
+<ul>
+<li>Sample interval (average and maximum) reflects the amount of time elapsed between 2 polls</li>
+<li>Processing time (average and maximum) is the time the StrataCounters agent spent processing the data. If this gets close to the configured poll interval, a longer poll interval should be considered</li>
+<li>Buffer full count counts the number of times the buffer used to store the samples before processing by the StrataCounters agent was full. If this buffer gets full, some samples are likely to be discarded. If this number is non 0, a longer poll interval should be considered.</li>
+<li>Maximum buffer usage is the maximum percentage of the buffer that was in use at any given time. A value around 33% is typical</li>
+</ul>
+<h3>Reading the data</h3>
+<p>The files generated by this feature can be read using the utility <code>ctrreader</code> , preinstalled on the system. For each snapshot, the feature will generate one file per ECMP group and per FAP.</p>
+<p><code>(bash)# ctrreader -h</code></p>
+<p>displays the help message of this utility</p>
+<pre>(bash)# ctrreader FILE
+Start time: 2024-06-17 17:39:29.196254
+Timestamp unit: us
+Number of groups: 1
+Record dimension: 2
+Record size: 16
+Number of records: 588000
+Field names for dimension 0: 00.bb.bb.bb.bb.bb Ethernet57/1 0, 00.bb.bb.bb.bb.bb Ethernet54/1 1
+Field names for dimension 1: packets, bytes
+Additional data:
+{'pollingInterval': 100}
+</pre>
+<p>displays the metainfo for the file:</p>
+<ul>
+<li>Start time is the start on the snapshot</li>
+<li>Timestamp unit is always microseconds</li>
+<li>Number of groups is always 1 and dimension is always 2 for this feature (the “groups” here are unrelated to ECMP groups). Record size will be twice the number of ECMP members</li>
+<li>Number of records is the number of non-zero polls. It may be inferior to the poll count displayed by the show history command as polls containing only zeros that are both preceded and followed by zero polls are not written to the file to save space.</li>
+<li>Field names for dimension 0 will describe the ECMP members.</li>
+<li>Field names for dimension 1 are always packets and bytes</li>
+</ul>
+<p><code>(bash)# ctrreader FILE --table
+</code></p>
+<p>displays the counter values stored in the file. Given the large number of values stored in one file with a typical use of this feature, consider using this in conjunction with some filter option.</p>
+<p><code>(bash)# ctrreader FILE –-csv
+</code></p>
+<p>outputs the counter values stored in the file as CSV. This is the recommended way to export the data.</p>
+<h2>Syslog messages</h2>
+<pre>DATAPLANE-4-COUNTER_RESOURCE_FULL_INGRESS: Hardware resource is insufficient to enable counters for ingress.
+The switch is unable to program counter feature due to insufficient hardware resource for ingress counters.
+Use counter feature command (no hardware counter feature FEATURE) to disable some features
+</pre>
+<p>This message will be generated if all flex counters pools are in use when enabling the feature.</p>
+<h2>Troubleshooting</h2>
+<p>This feature uses the StrataL3 and StrataCounters agents. Their logs may contain useful information.</p>
+<p><code>show snapshot counters ecmp polling
+</code></p>
+<p>This command should be used to check that the configured poll interval is within the hardware’s capabilities. See this command’s description above.</p>
+<p><code>show platform trident l3 software next-hops
+</code></p>
+<p>To see all ECMP groups configured in the switch, see <code>Unicast (ECMP) next hops</code> in this command.</p>
+<pre>show ip hardware ale adj</pre>
+<p>Each ECMP group has a <code>L2Adj</code> equal to <code>AdjIndex</code> from <code>show platform trident l3 software next-hops</code> . This command shows the member next hops and interfaces.</p>
+<p><code>show ip route</code></p>
+<p>Alternatively, this command shows all IP routes in the switch. ECMP groups are shown with multiple next hops.</p>
+<h2>Tracing</h2>
+<p>Disclaimer: In some cases, enabling tracing can seriously impact the performance of the switch. Please use it cautiously and seek advice from an Arista representative before enabling this in any production environments.</p>
+<p>The following trace command may be useful to debug this feature:</p>
+<pre>trace StrataL3 agent setting L3AgmSm/*
+trace StrataCounters agent setting StrataCountersEcmpMonitor/*,StrataFlexCtrCafp/*
+</pre>
+<h2>Limitations</h2>
+<ul>
+<li>Using this feature at the same time as the LANZ feature is discouraged. Both are using the same type of hardware resources, and may slow each other down.</li>
+<li>Not all samples will follow the configured poll interval. The polls may be delayed by other operations on the system.</li>
+<li>Only 63 different ECMP groups can be monitored. If we have more, the extra groups that can’t be monitored will be ignored.</li>
+<li>During an AGM snapshot, if there are ECMP group or ECMP membership changes, such as interface flaps, interface shuts, members being added, or members being removed, AGM output for the remainder of the current snapshot may be inaccurate. To continue monitoring, start another snapshot after the ECMP group or ECMP membership change.</li>
+<li>On DCS-7060X5 and 7388 platforms, the number of monitored ECMP groups depends on the biggest ECMP group configured. Note the maximum 63 ECMP group limitation still applies. The formula is: <br /> <code>log_2(&lt;number of groups&gt; + 1) + log_2(&lt;number of members in the biggest ECMP group&gt;) &lt;= 11</code> <br /> See table below for examples:</li>
+</ul>
+<table class="data-table">
+<thead>
+<tr>
+<th class="w50">Number of ECMP members in the biggest ECMP group</th>
+<th class="w50">Maximum number of monitored ECMP groups</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>32</td>
+<td>63</td>
+</tr>
+<tr>
+<td>64</td>
+<td>31</td>
+</tr>
+<tr>
+<td>128</td>
+<td>15</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>The minimum poll interval that can be configured is 100 microseconds, but the recommended poll interval depends on the total number of ECMP members (sum of the size of all the ECMP groups). See table below:</li>
+</ul>
+<table class="data-table">
+<thead>
+<tr>
+<th class="w50">Total number of ECMP members</th>
+<th class="w50">Minimum recommended poll interval (microseconds)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>32</td>
+<td>100</td>
+</tr>
+<tr>
+<td>128</td>
+<td>300</td>
+</tr>
+<tr>
+<td>1024</td>
+<td>2,500</td>
+</tr>
+<tr>
+<td>8191</td>
+<td>15,000</td>
+</tr>
+</tbody>
+</table>
